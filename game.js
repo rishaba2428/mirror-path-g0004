@@ -28,12 +28,64 @@
   const state = {
     moves: 0,
     hoveredMirror: null,
+    laserPoints: [],
+    laserEndReason: "border",
     mirrors: [
       { id: 0, x: 9, y: 6, rot: 2, visualAngle: Math.PI },
       { id: 1, x: 9, y: 1, rot: 0, visualAngle: 0 },
       { id: 2, x: 3, y: 1, rot: 1, visualAngle: Math.PI / 2 }
     ]
   };
+
+  function updateLaser() {
+    let cx = emitter.x;
+    let cy = emitter.y;
+    let dir = emitter.dir;
+
+    const points = [{ x: (cx + 0.5) * TILE, y: (cy + 0.5) * TILE }];
+    let endReason = "border";
+    const visited = new Set();
+
+    for (let step = 0; step < 96; step++) {
+      const key = `${cx},${cy},${dir}`;
+      if (visited.has(key)) break;
+      visited.add(key);
+
+      const d = DIRS[dir];
+      const nx = cx + d.dx;
+      const ny = cy + d.dy;
+
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
+        points.push({
+          x: (cx + 0.5 + d.dx * 0.5) * TILE,
+          y: (cy + 0.5 + d.dy * 0.5) * TILE
+        });
+        endReason = "border";
+        break;
+      }
+
+      const mirror = state.mirrors.find((m) => m.x === nx && m.y === ny);
+      if (mirror) {
+        points.push({ x: (nx + 0.5) * TILE, y: (ny + 0.5) * TILE });
+        const nextDir = REFLECT[mirror.rot][dir];
+        if (nextDir === -1) {
+          endReason = "back";
+          break;
+        }
+        dir = nextDir;
+        cx = nx;
+        cy = ny;
+        continue;
+      }
+
+      cx = nx;
+      cy = ny;
+      points.push({ x: (cx + 0.5) * TILE, y: (cy + 0.5) * TILE });
+    }
+
+    state.laserPoints = points;
+    state.laserEndReason = endReason;
+  }
 
   function getGridCellFromEvent(e) {
     const rect = canvas.getBoundingClientRect();
@@ -52,6 +104,7 @@
     mirror.visualAngle = mirror.rot * (Math.PI / 2);
     state.moves++;
     if (hudMoves) hudMoves.textContent = String(state.moves);
+    updateLaser();
   }
 
   canvas.addEventListener("mousemove", (e) => {
@@ -101,6 +154,21 @@
         ctx.fillRect((x + 0.5) * TILE - 1.5, (y + 0.5) * TILE - 1.5, 3, 3);
       }
     }
+  }
+
+  function drawLaser() {
+    const pts = state.laserPoints;
+    if (pts.length < 2) return;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#00e5ff";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawEmitter(em, now) {
@@ -186,10 +254,12 @@
   function loop(nowMs) {
     const now = nowMs / 1000;
     drawGrid();
+    drawLaser();
     drawEmitter(emitter, now);
     drawMirrors();
     requestAnimationFrame(loop);
   }
 
+  updateLaser();
   requestAnimationFrame(loop);
 })();
