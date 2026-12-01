@@ -4,11 +4,43 @@
   const COLS = 12;
   const ROWS = 8;
   const TILE = 80; // 960 x 640 canvas
+  const DIRS = [
+    { dx: 1, dy: 0 },  // 0: Right
+    { dx: 0, dy: 1 },  // 1: Down
+    { dx: -1, dy: 0 }, // 2: Left
+    { dx: 0, dy: -1 }  // 3: Up
+  ];
+
+  // Reflection table: REFLECT[mirror.rot][incomingDir] -> outgoingDir or -1 (dark backing)
+  const REFLECT = [
+    [3, 2, -1, -1],
+    [-1, 0, 3, -1],
+    [-1, -1, 1, 0],
+    [1, -1, -1, 2]
+  ];
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
+  const hudMoves = document.getElementById("hudMoves");
 
   const emitter = { x: 1, y: 6, dir: 0 };
+
+  const state = {
+    moves: 0,
+    hoveredMirror: null,
+    mirrors: [
+      { id: 0, x: 9, y: 6, rot: 2, visualAngle: Math.PI },
+      { id: 1, x: 9, y: 1, rot: 0, visualAngle: 0 },
+      { id: 2, x: 3, y: 1, rot: 1, visualAngle: Math.PI / 2 }
+    ]
+  };
+
+  function rotateMirror(mirror, delta) {
+    mirror.rot = (mirror.rot + delta + 4) % 4;
+    mirror.visualAngle = mirror.rot * (Math.PI / 2);
+    state.moves++;
+    if (hudMoves) hudMoves.textContent = String(state.moves);
+  }
 
   function drawGrid() {
     ctx.fillStyle = "#080e1a";
