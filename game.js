@@ -156,18 +156,51 @@
     }
   }
 
-  function drawLaser() {
+  function drawLaser(now) {
     const pts = state.laserPoints;
     if (pts.length < 2) return;
 
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "#00e5ff";
-    ctx.lineWidth = 4;
+
+    const outerColor = "rgba(0, 229, 255, 0.22)";
+    const midColor = "#00e5ff";
+
+    // Outer bloom
+    ctx.strokeStyle = outerColor;
+    ctx.lineWidth = 14;
     ctx.beginPath();
     pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.stroke();
+
+    // Main beam
+    ctx.shadowColor = midColor;
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = midColor;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+
+    // Inner bright core with animated directional dash
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 16]);
+    ctx.lineDashOffset = -(now * 160);
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // End impact spark
+    const end = pts[pts.length - 1];
+    ctx.fillStyle = midColor;
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 5 + Math.sin(now * 20) * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -254,7 +287,7 @@
   function loop(nowMs) {
     const now = nowMs / 1000;
     drawGrid();
-    drawLaser();
+    drawLaser(now);
     drawEmitter(emitter, now);
     drawMirrors();
     requestAnimationFrame(loop);
