@@ -9,12 +9,30 @@
 <body>
   <div class="app-shell">
     <header class="hud">
-      <div class="brand">
-        <span class="badge">G0004</span>
-        <h1>MIRROR PATH</h1>
+      <div class="hud-left">
+        <div class="brand">
+          <span class="badge">G0004</span>
+          <h1>MIRROR PATH</h1>
+        </div>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-box">
+          <span class="stat-label">TARGETS</span>
+          <span class="stat-value" id="hudTargets">0 / 2</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">MOVES</span>
+          <span class="stat-value" id="hudMoves">0</span>
+        </div>
       </div>
     </header>
+
     <main class="stage-wrap">
+      <div class="level-banner">
+        <span class="level-title" id="levelTitle">Level 1: Calibration Chamber</span>
+        <span class="level-hint" id="levelHint">Initializing optical grid...</span>
+      </div>
+
       <div class="canvas-container">
         <canvas id="gameCanvas" width="960" height="640"></canvas>
       </div>
