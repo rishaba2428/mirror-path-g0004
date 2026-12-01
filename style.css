@@ -1,0 +1,37 @@
+:root {
+  --bg-deep: #060a12;
+  --bg-panel: #0e1626;
+  --bg-panel-2: #131e33;
+  --border: #1f3152;
+  --text-main: #e6f0ff;
+  --text-muted: #8aa0c7;
+  --cyan: #00e5ff;
+  --green: #00ff9d;
+  --amber: #ffb800;
+  --red: #ff3d68;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  background: radial-gradient(circle at 50% 10%, #101b33 0%, var(--bg-deep) 70%);
+  color: var(--text-main);
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+.app-shell {
+  height: 100vh;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 12px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
