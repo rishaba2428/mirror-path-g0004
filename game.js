@@ -35,12 +35,46 @@
     ]
   };
 
+  function getGridCellFromEvent(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const px = (e.clientX - rect.left) * scaleX;
+    const py = (e.clientY - rect.top) * scaleY;
+    return {
+      gx: Math.floor(px / TILE),
+      gy: Math.floor(py / TILE)
+    };
+  }
+
   function rotateMirror(mirror, delta) {
     mirror.rot = (mirror.rot + delta + 4) % 4;
     mirror.visualAngle = mirror.rot * (Math.PI / 2);
     state.moves++;
     if (hudMoves) hudMoves.textContent = String(state.moves);
   }
+
+  canvas.addEventListener("mousemove", (e) => {
+    const { gx, gy } = getGridCellFromEvent(e);
+    state.hoveredMirror = state.mirrors.find((m) => m.x === gx && m.y === gy) || null;
+    canvas.style.cursor = state.hoveredMirror ? "pointer" : "default";
+  });
+
+  canvas.addEventListener("mouseleave", () => {
+    state.hoveredMirror = null;
+  });
+
+  function handleMirrorClick(e, delta) {
+    const { gx, gy } = getGridCellFromEvent(e);
+    const mirror = state.mirrors.find((m) => m.x === gx && m.y === gy);
+    if (mirror) rotateMirror(mirror, delta);
+  }
+
+  canvas.addEventListener("click", (e) => handleMirrorClick(e, 1));
+  canvas.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    handleMirrorClick(e, -1);
+  });
 
   function drawGrid() {
     ctx.fillStyle = "#080e1a";
@@ -98,10 +132,62 @@
     ctx.restore();
   }
 
+  function drawMirrors() {
+    for (const m of state.mirrors) {
+      const cx = (m.x + 0.5) * TILE;
+      const cy = (m.y + 0.5) * TILE;
+      const isHovered = state.hoveredMirror && state.hoveredMirror.id === m.id;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      ctx.fillStyle = isHovered ? "rgba(0, 229, 255, 0.12)" : "rgba(18, 30, 52, 0.7)";
+      ctx.strokeStyle = isHovered ? "rgba(0, 229, 255, 0.75)" : "rgba(62, 92, 145, 0.55)";
+      ctx.lineWidth = isHovered ? 2 : 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.rotate(m.visualAngle);
+
+      ctx.fillStyle = "#1e2c45";
+      ctx.strokeStyle = "#3a5178";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-24, 24);
+      ctx.lineTo(24, -24);
+      ctx.lineTo(29, -19);
+      ctx.lineTo(-19, 29);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowColor = "#00e5ff";
+      ctx.shadowBlur = isHovered ? 16 : 9;
+      ctx.strokeStyle = "#8bf5ff";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-24, 24);
+      ctx.lineTo(24, -24);
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(139, 245, 255, 0.75)";
+      ctx.beginPath();
+      ctx.arc(-8, -8, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   function loop(nowMs) {
     const now = nowMs / 1000;
     drawGrid();
     drawEmitter(emitter, now);
+    drawMirrors();
     requestAnimationFrame(loop);
   }
 
