@@ -37,7 +37,8 @@
       ],
       walls: [
         { x: 5, y: 3 }, { x: 6, y: 3 }, { x: 6, y: 4 }
-      ]
+      ],
+      shifters: []
     }
   ];
 
@@ -68,7 +69,8 @@
     laserPoints: [],
     laserEndReason: "border",
     targets: [],
-    mirrors: []
+    mirrors: [],
+    shifters: []
   };
 
   function formatTime(sec) {
@@ -109,11 +111,25 @@
       outOfOrder: false
     }));
 
+    state.shifters = (def.shifters || []).map((s) => ({
+      ...s,
+      cx: s.ax,
+      cy: s.ay
+    }));
+
     levelTitle.textContent = def.name;
     levelHint.textContent = def.hint;
     overlay.classList.add("hidden");
     updateLaser();
     syncHud();
+  }
+
+  function updateShifters(t) {
+    for (const s of state.shifters) {
+      const raw = 0.5 - 0.5 * Math.cos(t * s.speed + s.phase);
+      s.cx = s.ax + (s.bx - s.ax) * raw;
+      s.cy = s.ay + (s.by - s.ay) * raw;
+    }
   }
 
   function updateLaser() {
@@ -306,6 +322,48 @@
       ctx.moveTo(px + sz - 10, py + 10);
       ctx.lineTo(px + 10, py + sz - 10);
       ctx.stroke();
+    }
+  }
+
+  function drawShifters() {
+    for (const s of state.shifters) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 184, 0, 0.28)";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo((s.ax + 0.5) * TILE, (s.ay + 0.5) * TILE);
+      ctx.lineTo((s.bx + 0.5) * TILE, (s.by + 0.5) * TILE);
+      ctx.stroke();
+      ctx.restore();
+
+      const cx = (s.cx + 0.5) * TILE;
+      const cy = (s.cy + 0.5) * TILE;
+      const sz = TILE * 0.76;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = "#2a2013";
+      ctx.strokeStyle = "#ffb800";
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = "rgba(255, 184, 0, 0.35)";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.roundRect(-sz / 2, -sz / 2, sz, sz, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255, 184, 0, 0.45)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-14, -14);
+      ctx.lineTo(14, 14);
+      ctx.moveTo(14, -14);
+      ctx.lineTo(-14, 14);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -507,6 +565,7 @@
 
     if (state.status === "playing") {
       state.elapsed += dt;
+      updateShifters(state.elapsed);
       const allActive = state.targets.length > 0 && state.targets.every((t) => t.active);
       if (allActive) {
         state.winHoldTime += dt;
@@ -521,6 +580,7 @@
     const def = LEVELS[state.currentLevelIdx];
     drawGrid();
     drawWalls(def.walls);
+    drawShifters();
     drawLaser(now);
     drawEmitter(def.emitter, now);
     drawTargets(now);
