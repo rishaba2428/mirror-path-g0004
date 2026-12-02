@@ -68,6 +68,37 @@
         { ax: 7, ay: 6, bx: 7, by: 5, speed: 1.5, phase: 0 },
         { ax: 7, ay: 1, bx: 7, by: 2, speed: 1.5, phase: 0 }
       ]
+    },
+    {
+      id: 3,
+      name: "Level 3: Prism Vault",
+      hint: "Sequence matters (1 → 2 → 3) • Avoid red Overload Cores (-3s penalty) and time the vault gate!",
+      timeLimit: 55,
+      emitter: { x: 1, y: 6, dir: 3 },
+      targets: [
+        { x: 5, y: 1, order: 1 },
+        { x: 6, y: 6, order: 2 },
+        { x: 6, y: 3, order: 3 }
+      ],
+      mirrors: [
+        { x: 1, y: 1, rot: 0 },
+        { x: 9, y: 1, rot: 2 },
+        { x: 9, y: 6, rot: 1 },
+        { x: 4, y: 6, rot: 3 },
+        { x: 4, y: 3, rot: 0 }
+      ],
+      walls: [
+        { x: 3, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 4 },
+        { x: 7, y: 2 }, { x: 7, y: 4 }, { x: 7, y: 5 },
+        { x: 8, y: 3 }
+      ],
+      hazards: [
+        { x: 11, y: 6 },
+        { x: 2, y: 3 }
+      ],
+      shifters: [
+        { ax: 10, ay: 3, bx: 9, by: 3, speed: 1.4, phase: 0 }
+      ]
     }
   ];
 
