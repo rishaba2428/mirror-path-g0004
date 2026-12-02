@@ -99,6 +99,41 @@
       shifters: [
         { ax: 10, ay: 3, bx: 9, by: 3, speed: 1.4, phase: 0 }
       ]
+    },
+    {
+      id: 4,
+      name: "Level 4: Reactor Core Mastery",
+      hint: "Final Challenge • Guide the beam through all 4 cores (1 → 2 → 3 → 4) past twin gates & hazards!",
+      timeLimit: 65,
+      emitter: { x: 0, y: 3, dir: 0 },
+      targets: [
+        { x: 2, y: 5, order: 1 },
+        { x: 6, y: 4, order: 2 },
+        { x: 8, y: 1, order: 3 },
+        { x: 8, y: 3, order: 4 }
+      ],
+      mirrors: [
+        { x: 2, y: 3, rot: 0 },
+        { x: 2, y: 6, rot: 3 },
+        { x: 6, y: 6, rot: 2 },
+        { x: 6, y: 1, rot: 1 },
+        { x: 10, y: 1, rot: 0 },
+        { x: 10, y: 5, rot: 2 },
+        { x: 8, y: 5, rot: 3 }
+      ],
+      walls: [
+        { x: 4, y: 1 }, { x: 4, y: 3 }, { x: 4, y: 4 },
+        { x: 8, y: 2 }, { x: 9, y: 3 }
+      ],
+      hazards: [
+        { x: 2, y: 1 },
+        { x: 0, y: 6 },
+        { x: 11, y: 5 }
+      ],
+      shifters: [
+        { ax: 5, ay: 5, bx: 5, by: 6, speed: 1.6, phase: 0 },
+        { ax: 11, ay: 3, bx: 10, by: 3, speed: 1.6, phase: 0 }
+      ]
     }
   ];
 
