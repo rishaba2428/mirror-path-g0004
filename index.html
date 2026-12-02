@@ -15,6 +15,7 @@
           <h1>MIRROR PATH</h1>
         </div>
       </div>
+
       <div class="hud-stats">
         <div class="stat-box">
           <span class="stat-label">TARGETS</span>
@@ -24,18 +25,42 @@
           <span class="stat-label">MOVES</span>
           <span class="stat-value" id="hudMoves">0</span>
         </div>
+        <div class="stat-box" id="timerBox">
+          <span class="stat-label">TIME</span>
+          <span class="stat-value" id="hudTimer">PRACTICE</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="btn btn-secondary" id="btnRestart" title="Restart Current Level">↻ Restart</button>
       </div>
     </header>
 
     <main class="stage-wrap">
       <div class="level-banner">
         <span class="level-title" id="levelTitle">Level 1: Calibration Chamber</span>
-        <span class="level-hint" id="levelHint">Initializing optical grid...</span>
+        <span class="level-hint" id="levelHint">Low-hazard training • Click mirrors to rotate 90° and hit targets 1 → 2 in order</span>
       </div>
 
       <div class="canvas-container">
         <canvas id="gameCanvas" width="960" height="640"></canvas>
+
+        <div class="overlay hidden" id="overlay">
+          <div class="modal" id="modalBox">
+            <div class="modal-badge" id="modalBadge">LEVEL CLEAR</div>
+            <h2 id="modalTitle">Target Sequence Locked!</h2>
+            <p id="modalDesc">All prism nodes synchronized.</p>
+            <div class="modal-metrics" id="modalMetrics"></div>
+            <div class="modal-actions" id="modalActions"></div>
+          </div>
+        </div>
       </div>
+
+      <footer class="controls-bar">
+        <span><strong>Left Click</strong>: Rotate Mirror +90° CW</span>
+        <span><strong>Right Click</strong>: Rotate Mirror -90° CCW</span>
+        <span class="seq-note">Targets must be hit in sequence: <strong>1 → 2 → 3 → ...</strong></span>
+      </footer>
     </main>
   </div>
 

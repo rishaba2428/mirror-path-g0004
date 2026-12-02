@@ -19,49 +19,113 @@
     [1, -1, -1, 2]
   ];
 
+  const LEVELS = [
+    {
+      id: 1,
+      name: "Level 1: Calibration Chamber",
+      hint: "Low-hazard training • Click mirrors to rotate 90° and hit targets 1 → 2 in order",
+      timeLimit: 0,
+      emitter: { x: 1, y: 6, dir: 0 },
+      targets: [
+        { x: 4, y: 6, order: 1 },
+        { x: 3, y: 4, order: 2 }
+      ],
+      mirrors: [
+        { x: 9, y: 6, rot: 2 },
+        { x: 9, y: 1, rot: 0 },
+        { x: 3, y: 1, rot: 1 }
+      ],
+      walls: [
+        { x: 5, y: 3 }, { x: 6, y: 3 }, { x: 6, y: 4 }
+      ]
+    }
+  ];
+
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
   const hudTargets = document.getElementById("hudTargets");
   const hudMoves = document.getElementById("hudMoves");
+  const hudTimer = document.getElementById("hudTimer");
+  const levelTitle = document.getElementById("levelTitle");
+  const levelHint = document.getElementById("levelHint");
+  const btnRestart = document.getElementById("btnRestart");
 
-  const emitter = { x: 1, y: 6, dir: 0 };
+  const overlay = document.getElementById("overlay");
+  const modalBox = document.getElementById("modalBox");
+  const modalBadge = document.getElementById("modalBadge");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalDesc = document.getElementById("modalDesc");
+  const modalMetrics = document.getElementById("modalMetrics");
+  const modalActions = document.getElementById("modalActions");
 
   const state = {
+    currentLevelIdx: 0,
+    status: "playing",
     moves: 0,
+    elapsed: 0,
+    winHoldTime: 0,
     hoveredMirror: null,
     laserPoints: [],
     laserEndReason: "border",
-    targets: [
-      { x: 4, y: 6, order: 1, active: false, outOfOrder: false },
-      { x: 3, y: 4, order: 2, active: false, outOfOrder: false }
-    ],
-    walls: [
-      { x: 5, y: 3 },
-      { x: 6, y: 3 },
-      { x: 6, y: 4 }
-    ],
-    mirrors: [
-      { id: 0, x: 9, y: 6, rot: 2, visualAngle: Math.PI },
-      { id: 1, x: 9, y: 1, rot: 0, visualAngle: 0 },
-      { id: 2, x: 3, y: 1, rot: 1, visualAngle: Math.PI / 2 }
-    ]
+    targets: [],
+    mirrors: []
   };
+
+  function formatTime(sec) {
+    const clamped = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(clamped / 60);
+    const s = clamped % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
 
   function syncHud() {
     const activeCount = state.targets.filter((t) => t.active).length;
-    if (hudTargets) hudTargets.textContent = `${activeCount} / ${state.targets.length}`;
-    if (hudMoves) hudMoves.textContent = String(state.moves);
+    hudTargets.textContent = `${activeCount} / ${state.targets.length}`;
+    hudMoves.textContent = String(state.moves);
+    hudTimer.textContent = "PRACTICE";
+  }
+
+  function loadLevel(idx) {
+    state.currentLevelIdx = idx;
+    const def = LEVELS[idx];
+    state.status = "playing";
+    state.moves = 0;
+    state.elapsed = 0;
+    state.winHoldTime = 0;
+
+    state.mirrors = def.mirrors.map((m, i) => ({
+      id: i,
+      x: m.x,
+      y: m.y,
+      rot: m.rot,
+      visualAngle: m.rot * (Math.PI / 2)
+    }));
+
+    state.targets = def.targets.map((t) => ({
+      x: t.x,
+      y: t.y,
+      order: t.order,
+      active: false,
+      outOfOrder: false
+    }));
+
+    levelTitle.textContent = def.name;
+    levelHint.textContent = def.hint;
+    overlay.classList.add("hidden");
+    updateLaser();
+    syncHud();
   }
 
   function updateLaser() {
+    const def = LEVELS[state.currentLevelIdx];
     for (const t of state.targets) {
       t.active = false;
       t.outOfOrder = false;
     }
 
-    let cx = emitter.x;
-    let cy = emitter.y;
-    let dir = emitter.dir;
+    let cx = def.emitter.x;
+    let cy = def.emitter.y;
+    let dir = def.emitter.dir;
 
     const points = [{ x: (cx + 0.5) * TILE, y: (cy + 0.5) * TILE }];
     let endReason = "border";
@@ -86,7 +150,7 @@
         break;
       }
 
-      if (state.walls.some((w) => w.x === nx && w.y === ny)) {
+      if (def.walls.some((w) => w.x === nx && w.y === ny)) {
         points.push({
           x: (nx + 0.5 - d.dx * 0.42) * TILE,
           y: (ny + 0.5 - d.dy * 0.42) * TILE
@@ -126,7 +190,30 @@
 
     state.laserPoints = points;
     state.laserEndReason = endReason;
-    syncHud();
+  }
+
+  function triggerWin() {
+    if (state.status !== "playing") return;
+    state.status = "won";
+    const def = LEVELS[state.currentLevelIdx];
+
+    modalBox.className = "modal win";
+    modalBadge.textContent = `LEVEL ${def.id} CLEAR`;
+    modalTitle.textContent = "Sequence Synchronized!";
+    modalDesc.textContent = `All ${state.targets.length} prism targets locked in exact order.`;
+    modalMetrics.innerHTML = `
+      <div class="metric-chip"><span>MOVES</span><strong>${state.moves}</strong></div>
+      <div class="metric-chip"><span>TIME</span><strong>${formatTime(state.elapsed)}</strong></div>
+    `;
+
+    modalActions.innerHTML = "";
+    const replayBtn = document.createElement("button");
+    replayBtn.className = "btn btn-primary";
+    replayBtn.textContent = "Replay Level";
+    replayBtn.addEventListener("click", () => loadLevel(state.currentLevelIdx));
+    modalActions.appendChild(replayBtn);
+
+    overlay.classList.remove("hidden");
   }
 
   function getGridCellFromEvent(e) {
@@ -141,13 +228,6 @@
     };
   }
 
-  function rotateMirror(mirror, delta) {
-    mirror.rot = (mirror.rot + delta + 4) % 4;
-    mirror.visualAngle = mirror.rot * (Math.PI / 2);
-    state.moves++;
-    updateLaser();
-  }
-
   canvas.addEventListener("mousemove", (e) => {
     const { gx, gy } = getGridCellFromEvent(e);
     state.hoveredMirror = state.mirrors.find((m) => m.x === gx && m.y === gy) || null;
@@ -159,9 +239,16 @@
   });
 
   function handleMirrorClick(e, delta) {
+    if (state.status !== "playing") return;
     const { gx, gy } = getGridCellFromEvent(e);
     const mirror = state.mirrors.find((m) => m.x === gx && m.y === gy);
-    if (mirror) rotateMirror(mirror, delta);
+    if (!mirror) return;
+
+    mirror.rot = (mirror.rot + delta + 4) % 4;
+    mirror.visualAngle = mirror.rot * (Math.PI / 2);
+    state.moves++;
+    updateLaser();
+    syncHud();
   }
 
   canvas.addEventListener("click", (e) => handleMirrorClick(e, 1));
@@ -169,6 +256,7 @@
     e.preventDefault();
     handleMirrorClick(e, -1);
   });
+  btnRestart.addEventListener("click", () => loadLevel(state.currentLevelIdx));
 
   function drawGrid() {
     ctx.fillStyle = "#080e1a";
@@ -410,17 +498,37 @@
     }
   }
 
+  let lastTime = performance.now();
+
   function loop(nowMs) {
+    const dt = Math.min(0.05, (nowMs - lastTime) / 1000);
+    lastTime = nowMs;
     const now = nowMs / 1000;
+
+    if (state.status === "playing") {
+      state.elapsed += dt;
+      const allActive = state.targets.length > 0 && state.targets.every((t) => t.active);
+      if (allActive) {
+        state.winHoldTime += dt;
+        if (state.winHoldTime >= 0.18) {
+          triggerWin();
+        }
+      } else {
+        state.winHoldTime = 0;
+      }
+    }
+
+    const def = LEVELS[state.currentLevelIdx];
     drawGrid();
-    drawWalls(state.walls);
+    drawWalls(def.walls);
     drawLaser(now);
-    drawEmitter(emitter, now);
+    drawEmitter(def.emitter, now);
     drawTargets(now);
     drawMirrors();
+
     requestAnimationFrame(loop);
   }
 
-  updateLaser();
+  loadLevel(0);
   requestAnimationFrame(loop);
 })();
