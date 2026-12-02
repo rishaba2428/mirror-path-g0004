@@ -110,6 +110,26 @@ html, body {
   color: #fff;
 }
 
+.stat-box.warning {
+  border-color: var(--amber);
+}
+.stat-box.warning .stat-value {
+  color: var(--amber);
+}
+
+.stat-box.danger {
+  border-color: var(--red);
+  animation: pulseDanger 0.7s infinite alternate;
+}
+.stat-box.danger .stat-value {
+  color: var(--red);
+}
+
+@keyframes pulseDanger {
+  from { box-shadow: 0 0 4px rgba(255, 61, 104, 0.2); }
+  to   { box-shadow: 0 0 14px rgba(255, 61, 104, 0.65); }
+}
+
 .hud-actions {
   display: flex;
   align-items: center;
@@ -243,6 +263,10 @@ html, body {
   border-color: rgba(0, 255, 157, 0.5);
 }
 
+.modal.lose {
+  border-color: rgba(255, 61, 104, 0.5);
+}
+
 .modal-badge {
   display: inline-block;
   font-size: 11px;
@@ -257,6 +281,12 @@ html, body {
   background: rgba(0, 255, 157, 0.15);
   color: var(--green);
   border: 1px solid rgba(0, 255, 157, 0.4);
+}
+
+.modal.lose .modal-badge {
+  background: rgba(255, 61, 104, 0.15);
+  color: var(--red);
+  border: 1px solid rgba(255, 61, 104, 0.4);
 }
 
 .modal h2 {

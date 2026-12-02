@@ -47,6 +47,7 @@
   const hudTargets = document.getElementById("hudTargets");
   const hudMoves = document.getElementById("hudMoves");
   const hudTimer = document.getElementById("hudTimer");
+  const timerBox = document.getElementById("timerBox");
   const levelTitle = document.getElementById("levelTitle");
   const levelHint = document.getElementById("levelHint");
   const btnRestart = document.getElementById("btnRestart");
@@ -64,6 +65,7 @@
     status: "playing",
     moves: 0,
     elapsed: 0,
+    timeLeft: 0,
     winHoldTime: 0,
     hoveredMirror: null,
     laserPoints: [],
@@ -81,10 +83,19 @@
   }
 
   function syncHud() {
+    const def = LEVELS[state.currentLevelIdx];
     const activeCount = state.targets.filter((t) => t.active).length;
     hudTargets.textContent = `${activeCount} / ${state.targets.length}`;
     hudMoves.textContent = String(state.moves);
-    hudTimer.textContent = "PRACTICE";
+
+    timerBox.classList.remove("warning", "danger");
+    if (def.timeLimit === 0) {
+      hudTimer.textContent = "PRACTICE";
+    } else {
+      hudTimer.textContent = formatTime(state.timeLeft);
+      if (state.timeLeft <= 10) timerBox.classList.add("danger");
+      else if (state.timeLeft <= 20) timerBox.classList.add("warning");
+    }
   }
 
   function loadLevel(idx) {
@@ -93,6 +104,7 @@
     state.status = "playing";
     state.moves = 0;
     state.elapsed = 0;
+    state.timeLeft = def.timeLimit;
     state.winHoldTime = 0;
 
     state.mirrors = def.mirrors.map((m, i) => ({
@@ -280,6 +292,30 @@
     replayBtn.textContent = "Replay Level";
     replayBtn.addEventListener("click", () => loadLevel(state.currentLevelIdx));
     modalActions.appendChild(replayBtn);
+
+    overlay.classList.remove("hidden");
+  }
+
+  function triggerLose() {
+    if (state.status !== "playing") return;
+    state.status = "lost";
+    syncHud();
+
+    modalBox.className = "modal lose";
+    modalBadge.textContent = "TIME EXPIRED";
+    modalTitle.textContent = "Reactor Unstable!";
+    modalDesc.textContent = "The countdown reached zero before all targets were synchronized.";
+    modalMetrics.innerHTML = `
+      <div class="metric-chip"><span>TARGETS HIT</span><strong>${state.targets.filter((t) => t.active).length} / ${state.targets.length}</strong></div>
+      <div class="metric-chip"><span>MOVES</span><strong>${state.moves}</strong></div>
+    `;
+
+    modalActions.innerHTML = "";
+    const retryBtn = document.createElement("button");
+    retryBtn.className = "btn btn-primary";
+    retryBtn.textContent = "↻ Retry Level";
+    retryBtn.addEventListener("click", () => loadLevel(state.currentLevelIdx));
+    modalActions.appendChild(retryBtn);
 
     overlay.classList.remove("hidden");
   }
@@ -616,7 +652,17 @@
     const now = nowMs / 1000;
 
     if (state.status === "playing") {
+      const def = LEVELS[state.currentLevelIdx];
       state.elapsed += dt;
+
+      if (def.timeLimit > 0) {
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          triggerLose();
+        }
+      }
+
       updateShifters(state.elapsed);
       updateLaser();
       syncHud();
