@@ -21,6 +21,7 @@
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
+  const hudTargets = document.getElementById("hudTargets");
   const hudMoves = document.getElementById("hudMoves");
 
   const emitter = { x: 1, y: 6, dir: 0 };
@@ -30,6 +31,10 @@
     hoveredMirror: null,
     laserPoints: [],
     laserEndReason: "border",
+    targets: [
+      { x: 4, y: 6, order: 1, active: false },
+      { x: 3, y: 4, order: 2, active: false }
+    ],
     mirrors: [
       { id: 0, x: 9, y: 6, rot: 2, visualAngle: Math.PI },
       { id: 1, x: 9, y: 1, rot: 0, visualAngle: 0 },
@@ -37,13 +42,22 @@
     ]
   };
 
+  function syncHud() {
+    const activeCount = state.targets.filter((t) => t.active).length;
+    if (hudTargets) hudTargets.textContent = `${activeCount} / ${state.targets.length}`;
+    if (hudMoves) hudMoves.textContent = String(state.moves);
+  }
+
   function updateLaser() {
+    for (const t of state.targets) t.active = false;
+
     let cx = emitter.x;
     let cy = emitter.y;
     let dir = emitter.dir;
 
     const points = [{ x: (cx + 0.5) * TILE, y: (cy + 0.5) * TILE }];
     let endReason = "border";
+    let nextExpected = 1;
     const visited = new Set();
 
     for (let step = 0; step < 96; step++) {
@@ -62,6 +76,12 @@
         });
         endReason = "border";
         break;
+      }
+
+      const target = state.targets.find((t) => t.x === nx && t.y === ny);
+      if (target && target.order === nextExpected) {
+        target.active = true;
+        nextExpected++;
       }
 
       const mirror = state.mirrors.find((m) => m.x === nx && m.y === ny);
@@ -85,6 +105,7 @@
 
     state.laserPoints = points;
     state.laserEndReason = endReason;
+    syncHud();
   }
 
   function getGridCellFromEvent(e) {
@@ -103,7 +124,6 @@
     mirror.rot = (mirror.rot + delta + 4) % 4;
     mirror.visualAngle = mirror.rot * (Math.PI / 2);
     state.moves++;
-    if (hudMoves) hudMoves.textContent = String(state.moves);
     updateLaser();
   }
 
@@ -164,17 +184,16 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    const outerColor = "rgba(0, 229, 255, 0.22)";
-    const midColor = "#00e5ff";
+    const allActive = state.targets.length > 0 && state.targets.every((t) => t.active);
+    const outerColor = allActive ? "rgba(0, 255, 157, 0.25)" : "rgba(0, 229, 255, 0.22)";
+    const midColor = allActive ? "#00ff9d" : "#00e5ff";
 
-    // Outer bloom
     ctx.strokeStyle = outerColor;
     ctx.lineWidth = 14;
     ctx.beginPath();
     pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.stroke();
 
-    // Main beam
     ctx.shadowColor = midColor;
     ctx.shadowBlur = 14;
     ctx.strokeStyle = midColor;
@@ -183,7 +202,6 @@
     pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.stroke();
 
-    // Inner bright core with animated directional dash
     ctx.shadowBlur = 0;
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 2;
@@ -194,7 +212,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // End impact spark
     const end = pts[pts.length - 1];
     ctx.fillStyle = midColor;
     ctx.beginPath();
@@ -202,6 +219,39 @@
     ctx.fill();
 
     ctx.restore();
+  }
+
+  function drawTargets() {
+    for (const t of state.targets) {
+      const cx = (t.x + 0.5) * TILE;
+      const cy = (t.y + 0.5) * TILE;
+
+      const ringColor = t.active ? "#00ff9d" : "#516e9e";
+      const fillColor = t.active ? "rgba(0, 255, 157, 0.22)" : "rgba(25, 42, 72, 0.65)";
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (t.active) {
+        ctx.shadowColor = "#00ff9d";
+        ctx.shadowBlur = 18;
+      }
+
+      ctx.strokeStyle = ringColor;
+      ctx.fillStyle = fillColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = t.active ? "#ffffff" : "#b8ccf0";
+      ctx.font = "800 18px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(t.order), 0, 1);
+      ctx.restore();
+    }
   }
 
   function drawEmitter(em, now) {
@@ -289,6 +339,7 @@
     drawGrid();
     drawLaser(now);
     drawEmitter(emitter, now);
+    drawTargets();
     drawMirrors();
     requestAnimationFrame(loop);
   }
