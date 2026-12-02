@@ -79,6 +79,40 @@ html, body {
   color: #ffffff;
 }
 
+.level-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.level-pill {
+  border: 1px solid var(--border);
+  background: var(--bg-panel-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.level-pill:hover {
+  border-color: var(--cyan);
+  color: var(--text-main);
+}
+
+.level-pill.active {
+  background: rgba(0, 229, 255, 0.18);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
+}
+
+.level-pill.cleared {
+  border-color: rgba(0, 255, 157, 0.45);
+  color: var(--green);
+}
+
 .hud-stats {
   display: flex;
   align-items: center;
@@ -108,6 +142,10 @@ html, body {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: #fff;
+}
+
+.stat-value.accent {
+  color: var(--cyan);
 }
 
 .stat-box.warning {

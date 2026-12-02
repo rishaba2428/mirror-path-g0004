@@ -143,8 +143,10 @@
   const hudMoves = document.getElementById("hudMoves");
   const hudTimer = document.getElementById("hudTimer");
   const timerBox = document.getElementById("timerBox");
+  const hudScore = document.getElementById("hudScore");
   const levelTitle = document.getElementById("levelTitle");
   const levelHint = document.getElementById("levelHint");
+  const levelPills = document.getElementById("levelPills");
   const btnRestart = document.getElementById("btnRestart");
 
   const overlay = document.getElementById("overlay");
@@ -158,6 +160,8 @@
   const state = {
     currentLevelIdx: 0,
     status: "playing",
+    totalScore: 0,
+    clearedLevels: new Set(),
     moves: 0,
     elapsed: 0,
     timeLeft: 0,
@@ -184,6 +188,7 @@
     const activeCount = state.targets.filter((t) => t.active).length;
     hudTargets.textContent = `${activeCount} / ${state.targets.length}`;
     hudMoves.textContent = String(state.moves);
+    hudScore.textContent = String(state.totalScore);
 
     timerBox.classList.remove("warning", "danger");
     if (def.timeLimit === 0) {
@@ -193,6 +198,20 @@
       if (state.timeLeft <= 10) timerBox.classList.add("danger");
       else if (state.timeLeft <= 20) timerBox.classList.add("warning");
     }
+  }
+
+  function buildLevelPills() {
+    levelPills.innerHTML = "";
+    LEVELS.forEach((lvl, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "level-pill";
+      if (idx === state.currentLevelIdx) btn.classList.add("active");
+      if (state.clearedLevels.has(lvl.id)) btn.classList.add("cleared");
+      btn.textContent = `L${lvl.id}`;
+      btn.title = lvl.name;
+      btn.addEventListener("click", () => loadLevel(idx));
+      levelPills.appendChild(btn);
+    });
   }
 
   function loadLevel(idx) {
@@ -231,6 +250,7 @@
     levelTitle.textContent = def.name;
     levelHint.textContent = def.hint;
     overlay.classList.add("hidden");
+    buildLevelPills();
     updateLaser();
     syncHud();
   }
@@ -383,11 +403,29 @@
     const def = LEVELS[state.currentLevelIdx];
     const isFinal = state.currentLevelIdx === LEVELS.length - 1;
 
+    const basePoints = 500 + def.id * 150;
+    const timeBonus = def.timeLimit > 0 ? Math.round(state.timeLeft * 12) : Math.max(50, 250 - Math.round(state.elapsed * 3));
+    const moveBonus = Math.max(0, 200 - state.moves * 10);
+    const levelScore = basePoints + timeBonus + moveBonus;
+
+    if (!state.clearedLevels.has(def.id)) {
+      state.totalScore += levelScore;
+      state.clearedLevels.add(def.id);
+    } else {
+      state.totalScore += Math.round(levelScore * 0.25);
+    }
+
+    syncHud();
+    buildLevelPills();
+
     modalBox.className = "modal win";
-    modalBadge.textContent = isFinal ? "ALL STAGES COMPLETE" : `LEVEL ${def.id} CLEAR`;
+    modalBadge.textContent = isFinal ? "ALL 4 LEVELS COMPLETE" : `LEVEL ${def.id} CLEAR`;
     modalTitle.textContent = isFinal ? "Mirror Path Mastered!" : "Sequence Synchronized!";
-    modalDesc.textContent = `All ${state.targets.length} prism targets locked in exact order.`;
+    modalDesc.textContent = isFinal
+      ? "Outstanding work! You guided the laser through every chamber and hazard."
+      : `All ${state.targets.length} prism targets locked in exact order.`;
     modalMetrics.innerHTML = `
+      <div class="metric-chip"><span>LEVEL SCORE</span><strong>+${levelScore}</strong></div>
       <div class="metric-chip"><span>MOVES</span><strong>${state.moves}</strong></div>
       <div class="metric-chip"><span>${def.timeLimit > 0 ? "TIME LEFT" : "TIME"}</span><strong>${formatTime(def.timeLimit > 0 ? state.timeLeft : state.elapsed)}</strong></div>
     `;
@@ -409,7 +447,11 @@
       const restartAllBtn = document.createElement("button");
       restartAllBtn.className = "btn btn-primary";
       restartAllBtn.textContent = "Play Again from L1";
-      restartAllBtn.addEventListener("click", () => loadLevel(0));
+      restartAllBtn.addEventListener("click", () => {
+        state.totalScore = 0;
+        state.clearedLevels.clear();
+        loadLevel(0);
+      });
       modalActions.appendChild(restartAllBtn);
     }
 
