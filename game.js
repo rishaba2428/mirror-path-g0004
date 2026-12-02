@@ -1,6 +1,9 @@
 (() => {
   "use strict";
 
+  // =========================================================================
+  // CONSTANTS & DIRECTIONS
+  // =========================================================================
   const COLS = 12;
   const ROWS = 8;
   const TILE = 80; // 960 x 640 canvas
@@ -12,6 +15,10 @@
   ];
 
   // Reflection table: REFLECT[mirror.rot][incomingDir] -> outgoingDir or -1 (dark backing)
+  // rot 0: '/' shiny Top-Left     -> Right->Up, Down->Left
+  // rot 1: '\' shiny Top-Right    -> Down->Right, Left->Up
+  // rot 2: '/' shiny Bottom-Right -> Left->Down, Up->Right
+  // rot 3: '\' shiny Bottom-Left  -> Up->Left, Right->Down
   const REFLECT = [
     [3, 2, -1, -1],
     [-1, 0, 3, -1],
@@ -19,21 +26,24 @@
     [1, -1, -1, 2]
   ];
 
+  // =========================================================================
+  // LEVEL DEFINITIONS (4 Verified Solvable Levels)
+  // =========================================================================
   const LEVELS = [
     {
       id: 1,
       name: "Level 1: Calibration Chamber",
       hint: "Low-hazard training • Click mirrors to rotate 90° and hit targets 1 → 2 in order",
-      timeLimit: 0,
+      timeLimit: 0, // 0 = Practice / Unlimited
       emitter: { x: 1, y: 6, dir: 0 },
       targets: [
         { x: 4, y: 6, order: 1 },
         { x: 3, y: 4, order: 2 }
       ],
       mirrors: [
-        { x: 9, y: 6, rot: 2 },
-        { x: 9, y: 1, rot: 0 },
-        { x: 3, y: 1, rot: 1 }
+        { x: 9, y: 6, rot: 2 }, // sol: 0
+        { x: 9, y: 1, rot: 0 }, // sol: 3
+        { x: 3, y: 1, rot: 1 }  // sol: 2
       ],
       walls: [
         { x: 5, y: 3 }, { x: 6, y: 3 }, { x: 6, y: 4 }
@@ -53,10 +63,10 @@
         { x: 6, y: 2, order: 3 }
       ],
       mirrors: [
-        { x: 4, y: 1, rot: 1 },
-        { x: 4, y: 5, rot: 2 },
-        { x: 10, y: 5, rot: 3 },
-        { x: 10, y: 2, rot: 0 }
+        { x: 4, y: 1, rot: 1 }, // sol: 3
+        { x: 4, y: 5, rot: 2 }, // sol: 1
+        { x: 10, y: 5, rot: 3 }, // sol: 0
+        { x: 10, y: 2, rot: 0 }  // sol: 3
       ],
       walls: [
         { x: 5, y: 1 }, { x: 6, y: 1 }, { x: 5, y: 2 },
@@ -64,6 +74,7 @@
         { x: 8, y: 4 }, { x: 8, y: 6 }, { x: 9, y: 3 }
       ],
       hazards: [],
+      // Synchronized gates: open at the same phase so beam shoots straight through!
       shifters: [
         { ax: 7, ay: 6, bx: 7, by: 5, speed: 1.5, phase: 0 },
         { ax: 7, ay: 1, bx: 7, by: 2, speed: 1.5, phase: 0 }
@@ -81,11 +92,11 @@
         { x: 6, y: 3, order: 3 }
       ],
       mirrors: [
-        { x: 1, y: 1, rot: 0 },
-        { x: 9, y: 1, rot: 2 },
-        { x: 9, y: 6, rot: 1 },
-        { x: 4, y: 6, rot: 3 },
-        { x: 4, y: 3, rot: 0 }
+        { x: 1, y: 1, rot: 0 }, // sol: 2
+        { x: 9, y: 1, rot: 2 }, // sol: 3
+        { x: 9, y: 6, rot: 1 }, // sol: 0
+        { x: 4, y: 6, rot: 3 }, // sol: 1
+        { x: 4, y: 3, rot: 0 }  // sol: 2
       ],
       walls: [
         { x: 3, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 4 },
@@ -113,13 +124,13 @@
         { x: 8, y: 3, order: 4 }
       ],
       mirrors: [
-        { x: 2, y: 3, rot: 0 },
-        { x: 2, y: 6, rot: 3 },
-        { x: 6, y: 6, rot: 2 },
-        { x: 6, y: 1, rot: 1 },
-        { x: 10, y: 1, rot: 0 },
-        { x: 10, y: 5, rot: 2 },
-        { x: 8, y: 5, rot: 3 }
+        { x: 2, y: 3, rot: 0 },  // sol: 3
+        { x: 2, y: 6, rot: 3 },  // sol: 1
+        { x: 6, y: 6, rot: 2 },  // sol: 0
+        { x: 6, y: 1, rot: 1 },  // sol: 2
+        { x: 10, y: 1, rot: 0 }, // sol: 3
+        { x: 10, y: 5, rot: 2 }, // sol: 0
+        { x: 8, y: 5, rot: 3 }   // sol: 1
       ],
       walls: [
         { x: 4, y: 1 }, { x: 4, y: 3 }, { x: 4, y: 4 },
@@ -194,8 +205,12 @@
     };
   })();
 
+  // =========================================================================
+  // DOM REFERENCES & GAME STATE
+  // =========================================================================
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
+
   const hudTargets = document.getElementById("hudTargets");
   const hudMoves = document.getElementById("hudMoves");
   const hudTimer = document.getElementById("hudTimer");
@@ -204,8 +219,6 @@
   const levelTitle = document.getElementById("levelTitle");
   const levelHint = document.getElementById("levelHint");
   const levelPills = document.getElementById("levelPills");
-  const btnRestart = document.getElementById("btnRestart");
-  const btnMute = document.getElementById("btnMute");
 
   const overlay = document.getElementById("overlay");
   const modalBox = document.getElementById("modalBox");
@@ -215,50 +228,33 @@
   const modalMetrics = document.getElementById("modalMetrics");
   const modalActions = document.getElementById("modalActions");
 
+  const btnRestart = document.getElementById("btnRestart");
+  const btnMute = document.getElementById("btnMute");
+
   const state = {
     currentLevelIdx: 0,
-    status: "playing",
+    status: "playing", // 'playing' | 'won' | 'lost'
     totalScore: 0,
     clearedLevels: new Set(),
     moves: 0,
     elapsed: 0,
     timeLeft: 0,
+    mirrors: [],
+    targets: [],
+    shifters: [],
+    laserPoints: [],
+    laserEndReason: "border", // 'border' | 'wall' | 'back' | 'shifter' | 'hazard'
+    hoveredMirror: null,
     winHoldTime: 0,
     hazardCooldown: 0,
     hazardFlash: 0,
     prevActiveCount: 0,
-    hoveredMirror: null,
-    laserPoints: [],
-    laserEndReason: "border",
-    targets: [],
-    mirrors: [],
-    shifters: []
+    sparks: []
   };
 
-  function formatTime(sec) {
-    const clamped = Math.max(0, Math.ceil(sec));
-    const m = Math.floor(clamped / 60);
-    const s = clamped % 60;
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  }
-
-  function syncHud() {
-    const def = LEVELS[state.currentLevelIdx];
-    const activeCount = state.targets.filter((t) => t.active).length;
-    hudTargets.textContent = `${activeCount} / ${state.targets.length}`;
-    hudMoves.textContent = String(state.moves);
-    hudScore.textContent = String(state.totalScore);
-
-    timerBox.classList.remove("warning", "danger");
-    if (def.timeLimit === 0) {
-      hudTimer.textContent = "PRACTICE";
-    } else {
-      hudTimer.textContent = formatTime(state.timeLeft);
-      if (state.timeLeft <= 10) timerBox.classList.add("danger");
-      else if (state.timeLeft <= 20) timerBox.classList.add("warning");
-    }
-  }
-
+  // =========================================================================
+  // LEVEL LOADING & HUD SYNC
+  // =========================================================================
   function buildLevelPills() {
     levelPills.innerHTML = "";
     LEVELS.forEach((lvl, idx) => {
@@ -284,6 +280,7 @@
     state.hazardCooldown = 0;
     state.hazardFlash = 0;
     state.prevActiveCount = 0;
+    state.sparks = [];
 
     state.mirrors = def.mirrors.map((m, i) => ({
       id: i,
@@ -301,7 +298,7 @@
       outOfOrder: false
     }));
 
-    state.shifters = (def.shifters || []).map((s) => ({
+    state.shifters = def.shifters.map((s) => ({
       ...s,
       cx: s.ax,
       cy: s.ay
@@ -315,8 +312,36 @@
     syncHud();
   }
 
+  function formatTime(sec) {
+    const clamped = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(clamped / 60);
+    const s = clamped % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function syncHud() {
+    const def = LEVELS[state.currentLevelIdx];
+    const activeCount = state.targets.filter((t) => t.active).length;
+    hudTargets.textContent = `${activeCount} / ${state.targets.length}`;
+    hudMoves.textContent = String(state.moves);
+    hudScore.textContent = String(state.totalScore);
+
+    timerBox.classList.remove("warning", "danger");
+    if (def.timeLimit === 0) {
+      hudTimer.textContent = "PRACTICE";
+    } else {
+      hudTimer.textContent = formatTime(state.timeLeft);
+      if (state.timeLeft <= 10) timerBox.classList.add("danger");
+      else if (state.timeLeft <= 20) timerBox.classList.add("warning");
+    }
+  }
+
+  // =========================================================================
+  // SHIFTER GEOMETRY & RAYCAST ENGINE
+  // =========================================================================
   function updateShifters(t) {
     for (const s of state.shifters) {
+      // Smooth sine wave biased slightly so open windows are generous and readable
       const raw = 0.5 - 0.5 * Math.cos(t * s.speed + s.phase);
       s.cx = s.ax + (s.bx - s.ax) * raw;
       s.cy = s.ay + (s.by - s.ay) * raw;
@@ -333,6 +358,7 @@
     const minY = scy - half;
     const maxY = scy + half;
 
+    // Horizontal segment
     if (Math.abs(y1 - y0) < 1e-6) {
       if (y0 < minY || y0 > maxY) return null;
       const dx = x1 - x0;
@@ -348,6 +374,7 @@
       return null;
     }
 
+    // Vertical segment
     if (x0 < minX || x0 > maxX) return null;
     const dy = y1 - y0;
     if (Math.abs(dy) < 1e-6) return null;
@@ -387,6 +414,7 @@
       const nx = cx + d.dx;
       const ny = cy + d.dy;
 
+      // Check shifting gates along segment (cx+0.5, cy+0.5) -> (nx+0.5, ny+0.5)
       let earliestShifter = null;
       for (const s of state.shifters) {
         const hit = intersectSegmentShifter(cx + 0.5, cy + 0.5, nx + 0.5, ny + 0.5, s);
@@ -400,6 +428,7 @@
         break;
       }
 
+      // Arena bounds check
       if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
         points.push({
           x: (cx + 0.5 + d.dx * 0.5) * TILE,
@@ -409,6 +438,7 @@
         break;
       }
 
+      // Static wall check
       if (def.walls.some((w) => w.x === nx && w.y === ny)) {
         points.push({
           x: (nx + 0.5 - d.dx * 0.42) * TILE,
@@ -418,12 +448,14 @@
         break;
       }
 
-      if ((def.hazards || []).some((h) => h.x === nx && h.y === ny)) {
+      // Hazard core check
+      if (def.hazards.some((h) => h.x === nx && h.y === ny)) {
         points.push({ x: (nx + 0.5) * TILE, y: (ny + 0.5) * TILE });
         endReason = "hazard";
         break;
       }
 
+      // Target node check (beam passes straight through crystal sensors)
       const target = state.targets.find((t) => t.x === nx && t.y === ny);
       if (target) {
         if (target.order === nextExpected) {
@@ -434,6 +466,7 @@
         }
       }
 
+      // Mirror check
       const mirror = state.mirrors.find((m) => m.x === nx && m.y === ny);
       if (mirror) {
         points.push({ x: (nx + 0.5) * TILE, y: (ny + 0.5) * TILE });
@@ -456,6 +489,7 @@
     state.laserPoints = points;
     state.laserEndReason = endReason;
 
+    // Play target chime when a new target locks in
     const activeCount = state.targets.filter((t) => t.active).length;
     if (activeCount > state.prevActiveCount && state.status === "playing") {
       Sound.targetHit(activeCount);
@@ -463,6 +497,9 @@
     state.prevActiveCount = activeCount;
   }
 
+  // =========================================================================
+  // WIN / LOSE HANDLERS
+  // =========================================================================
   function triggerWin() {
     if (state.status !== "playing") return;
     state.status = "won";
@@ -491,6 +528,7 @@
     modalDesc.textContent = isFinal
       ? "Outstanding work! You guided the laser through every chamber and hazard."
       : `All ${state.targets.length} prism targets locked in exact order.`;
+
     modalMetrics.innerHTML = `
       <div class="metric-chip"><span>LEVEL SCORE</span><strong>+${levelScore}</strong></div>
       <div class="metric-chip"><span>MOVES</span><strong>${state.moves}</strong></div>
@@ -550,6 +588,9 @@
     overlay.classList.remove("hidden");
   }
 
+  // =========================================================================
+  // INPUT HANDLING
+  // =========================================================================
   function getGridCellFromEvent(e) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
@@ -579,7 +620,6 @@
     if (!mirror) return;
 
     mirror.rot = (mirror.rot + delta + 4) % 4;
-    mirror.visualAngle = mirror.rot * (Math.PI / 2);
     state.moves++;
     Sound.rotate();
     updateLaser();
@@ -591,16 +631,27 @@
     e.preventDefault();
     handleMirrorClick(e, -1);
   });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "r" || e.key === "R") {
+      loadLevel(state.currentLevelIdx);
+    }
+  });
+
   btnRestart.addEventListener("click", () => loadLevel(state.currentLevelIdx));
   btnMute.addEventListener("click", () => {
     const muted = Sound.toggleMute();
     btnMute.textContent = muted ? "🔇" : "🔊";
   });
 
+  // =========================================================================
+  // RENDERING
+  // =========================================================================
   function drawGrid() {
     ctx.fillStyle = "#080e1a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+    // Subtle tile grid
     ctx.strokeStyle = "rgba(38, 63, 108, 0.35)";
     ctx.lineWidth = 1;
     for (let x = 0; x <= COLS; x++) {
@@ -616,6 +667,7 @@
       ctx.stroke();
     }
 
+    // Center dots
     ctx.fillStyle = "rgba(80, 120, 185, 0.22)";
     for (let x = 0; x < COLS; x++) {
       for (let y = 0; y < ROWS; y++) {
@@ -638,6 +690,7 @@
       ctx.fill();
       ctx.stroke();
 
+      // Inner metallic bevel
       ctx.strokeStyle = "rgba(130, 175, 255, 0.14)";
       ctx.beginPath();
       ctx.moveTo(px + 10, py + 10);
@@ -650,6 +703,7 @@
 
   function drawShifters() {
     for (const s of state.shifters) {
+      // Draw rail track
       ctx.save();
       ctx.strokeStyle = "rgba(255, 184, 0, 0.28)";
       ctx.lineWidth = 6;
@@ -661,6 +715,7 @@
       ctx.stroke();
       ctx.restore();
 
+      // Draw sliding armored gate
       const cx = (s.cx + 0.5) * TILE;
       const cy = (s.cy + 0.5) * TILE;
       const sz = TILE * 0.76;
@@ -677,6 +732,7 @@
       ctx.fill();
       ctx.stroke();
 
+      // Hazard stripes
       ctx.shadowBlur = 0;
       ctx.strokeStyle = "rgba(255, 184, 0, 0.45)";
       ctx.lineWidth = 3;
@@ -729,61 +785,35 @@
     }
   }
 
-  function drawLaser(now) {
-    const pts = state.laserPoints;
-    if (pts.length < 2) return;
+  function drawEmitter(emitter, now) {
+    const cx = (emitter.x + 0.5) * TILE;
+    const cy = (emitter.y + 0.5) * TILE;
+    const angle = emitter.dir * (Math.PI / 2);
 
     ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
 
-    const allActive = state.targets.length > 0 && state.targets.every((t) => t.active);
-    const outerColor = allActive ? "rgba(0, 255, 157, 0.25)" : "rgba(0, 229, 255, 0.22)";
-    const midColor = allActive ? "#00ff9d" : "#00e5ff";
-
-    ctx.strokeStyle = outerColor;
-    ctx.lineWidth = 14;
+    // Base housing
+    ctx.fillStyle = "#12263f";
+    ctx.strokeStyle = "#00e5ff";
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = "rgba(0, 229, 255, 0.55)";
+    ctx.shadowBlur = 12;
     ctx.beginPath();
-    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-    ctx.stroke();
-
-    ctx.shadowColor = midColor;
-    ctx.shadowBlur = 14;
-    ctx.strokeStyle = midColor;
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-    ctx.stroke();
-
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([12, 16]);
-    ctx.lineDashOffset = -(now * 160);
-    ctx.beginPath();
-    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    const end = pts[pts.length - 1];
-    ctx.fillStyle = state.laserEndReason === "hazard" ? "#ff3d68" : midColor;
-    ctx.beginPath();
-    ctx.arc(end.x, end.y, 5 + Math.sin(now * 20) * 1.5, 0, Math.PI * 2);
+    ctx.roundRect(-24, -22, 42, 44, 10);
     ctx.fill();
+    ctx.stroke();
 
-    ctx.restore();
-  }
+    // Nozzle
+    ctx.fillStyle = "#00e5ff";
+    ctx.fillRect(16, -8, 12, 16);
 
-  function drawHazardFlash() {
-    if (state.hazardFlash <= 0) return;
-    ctx.save();
-    ctx.fillStyle = `rgba(255, 61, 104, ${state.hazardFlash * 0.26})`;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.fillStyle = `rgba(255, 110, 140, ${Math.min(1, state.hazardFlash * 1.5)})`;
-    ctx.font = "800 22px Segoe UI, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("⚡ OVERLOAD HIT! -3s PENALTY", canvas.width / 2, 42);
+    // Pulsing core
+    ctx.fillStyle = `rgba(0, 229, 255, ${0.65 + 0.35 * Math.sin(now * 5)})`;
+    ctx.beginPath();
+    ctx.arc(-2, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -814,6 +844,7 @@
         ctx.shadowBlur = 18;
       }
 
+      // Outer crystal ring
       ctx.strokeStyle = ringColor;
       ctx.fillStyle = fillColor;
       ctx.lineWidth = 3;
@@ -822,6 +853,7 @@
       ctx.fill();
       ctx.stroke();
 
+      // Rotating dashed ring when active
       if (t.active) {
         ctx.save();
         ctx.rotate(now * 1.8);
@@ -834,6 +866,7 @@
         ctx.restore();
       }
 
+      // Sequence number
       ctx.shadowBlur = 0;
       ctx.fillStyle = t.active ? "#ffffff" : t.outOfOrder ? "#ffd56b" : "#b8ccf0";
       ctx.font = "800 18px Segoe UI, sans-serif";
@@ -851,35 +884,6 @@
     }
   }
 
-  function drawEmitter(em, now) {
-    const cx = (em.x + 0.5) * TILE;
-    const cy = (em.y + 0.5) * TILE;
-    const angle = em.dir * (Math.PI / 2);
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
-
-    ctx.fillStyle = "#12263f";
-    ctx.strokeStyle = "#00e5ff";
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = "rgba(0, 229, 255, 0.55)";
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.roundRect(-24, -22, 42, 44, 10);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#00e5ff";
-    ctx.fillRect(16, -8, 12, 16);
-
-    ctx.fillStyle = `rgba(0, 229, 255, ${0.65 + 0.35 * Math.sin(now * 5)})`;
-    ctx.beginPath();
-    ctx.arc(-2, 0, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
   function drawMirrors() {
     for (const m of state.mirrors) {
       const cx = (m.x + 0.5) * TILE;
@@ -889,6 +893,7 @@
       ctx.save();
       ctx.translate(cx, cy);
 
+      // Subtle pedestal & hover ring
       ctx.fillStyle = isHovered ? "rgba(0, 229, 255, 0.12)" : "rgba(18, 30, 52, 0.7)";
       ctx.strokeStyle = isHovered ? "rgba(0, 229, 255, 0.75)" : "rgba(62, 92, 145, 0.55)";
       ctx.lineWidth = isHovered ? 2 : 1.5;
@@ -897,8 +902,10 @@
       ctx.fill();
       ctx.stroke();
 
+      // Rotate smoothly to visualAngle
       ctx.rotate(m.visualAngle);
 
+      // Mirror dark armored backing (bottom-right of '/' at rot=0)
       ctx.fillStyle = "#1e2c45";
       ctx.strokeStyle = "#3a5178";
       ctx.lineWidth = 2;
@@ -911,6 +918,7 @@
       ctx.fill();
       ctx.stroke();
 
+      // Shiny cyan reflective surface (top-left of '/' at rot=0)
       ctx.shadowColor = "#00e5ff";
       ctx.shadowBlur = isHovered ? 16 : 9;
       ctx.strokeStyle = "#8bf5ff";
@@ -921,6 +929,7 @@
       ctx.lineTo(24, -24);
       ctx.stroke();
 
+      // Tiny normal arrow on shiny side so direction is unmistakable
       ctx.shadowBlur = 0;
       ctx.fillStyle = "rgba(139, 245, 255, 0.75)";
       ctx.beginPath();
@@ -931,6 +940,71 @@
     }
   }
 
+  function drawLaser(now) {
+    const pts = state.laserPoints;
+    if (pts.length < 2) return;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    const allActive = state.targets.length > 0 && state.targets.every((t) => t.active);
+    const outerColor = allActive ? "rgba(0, 255, 157, 0.25)" : "rgba(0, 229, 255, 0.22)";
+    const midColor = allActive ? "#00ff9d" : "#00e5ff";
+
+    // Outer bloom
+    ctx.strokeStyle = outerColor;
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+
+    // Main beam
+    ctx.shadowColor = midColor;
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = midColor;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+
+    // Inner bright core with animated directional dash
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 16]);
+    ctx.lineDashOffset = -(now * 160);
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // End impact spark
+    const end = pts[pts.length - 1];
+    ctx.fillStyle = state.laserEndReason === "hazard" ? "#ff3d68" : midColor;
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 5 + Math.sin(now * 20) * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawHazardFlash() {
+    if (state.hazardFlash <= 0) return;
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 61, 104, ${state.hazardFlash * 0.26})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = `rgba(255, 110, 140, ${Math.min(1, state.hazardFlash * 1.5)})`;
+    ctx.font = "800 22px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("⚡ OVERLOAD HIT! -3s PENALTY", canvas.width / 2, 42);
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // MAIN GAME LOOP
+  // =========================================================================
   let lastTime = performance.now();
 
   function loop(nowMs) {
@@ -956,6 +1030,7 @@
       updateShifters(state.elapsed);
       updateLaser();
 
+      // Hazard penalty check
       if (state.laserEndReason === "hazard" && state.hazardCooldown <= 0) {
         state.hazardCooldown = 1.6;
         state.hazardFlash = 1.0;
@@ -966,7 +1041,7 @@
         }
       }
 
-      syncHud();
+      // Check win condition (brief 0.18s lock-in so player sees full green laser)
       const allActive = state.targets.length > 0 && state.targets.every((t) => t.active);
       if (allActive) {
         state.winHoldTime += dt;
@@ -976,13 +1051,25 @@
       } else {
         state.winHoldTime = 0;
       }
+
+      syncHud();
     }
 
+    // Smoothly interpolate mirror visual angles (shortest angular path)
+    for (const m of state.mirrors) {
+      const targetAngle = m.rot * (Math.PI / 2);
+      let diff = targetAngle - m.visualAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      m.visualAngle += diff * Math.min(1, dt * 18);
+    }
+
+    // Render scene
     const def = LEVELS[state.currentLevelIdx];
     drawGrid();
     drawWalls(def.walls);
     drawShifters();
-    drawHazards(def.hazards || [], now);
+    drawHazards(def.hazards, now);
     drawLaser(now);
     drawEmitter(def.emitter, now);
     drawTargets(now);
@@ -992,6 +1079,7 @@
     requestAnimationFrame(loop);
   }
 
+  // Boot Level 1
   loadLevel(0);
   requestAnimationFrame(loop);
 })();
