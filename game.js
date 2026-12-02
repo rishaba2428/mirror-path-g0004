@@ -35,6 +35,11 @@
       { x: 4, y: 6, order: 1, active: false, outOfOrder: false },
       { x: 3, y: 4, order: 2, active: false, outOfOrder: false }
     ],
+    walls: [
+      { x: 5, y: 3 },
+      { x: 6, y: 3 },
+      { x: 6, y: 4 }
+    ],
     mirrors: [
       { id: 0, x: 9, y: 6, rot: 2, visualAngle: Math.PI },
       { id: 1, x: 9, y: 1, rot: 0, visualAngle: 0 },
@@ -78,6 +83,15 @@
           y: (cy + 0.5 + d.dy * 0.5) * TILE
         });
         endReason = "border";
+        break;
+      }
+
+      if (state.walls.some((w) => w.x === nx && w.y === ny)) {
+        points.push({
+          x: (nx + 0.5 - d.dx * 0.42) * TILE,
+          y: (ny + 0.5 - d.dy * 0.42) * TILE
+        });
+        endReason = "wall";
         break;
       }
 
@@ -180,6 +194,30 @@
       for (let y = 0; y < ROWS; y++) {
         ctx.fillRect((x + 0.5) * TILE - 1.5, (y + 0.5) * TILE - 1.5, 3, 3);
       }
+    }
+  }
+
+  function drawWalls(walls) {
+    for (const w of walls) {
+      const px = w.x * TILE + 7;
+      const py = w.y * TILE + 7;
+      const sz = TILE - 14;
+
+      ctx.fillStyle = "#162238";
+      ctx.strokeStyle = "#2b436b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(px, py, sz, sz, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(130, 175, 255, 0.14)";
+      ctx.beginPath();
+      ctx.moveTo(px + 10, py + 10);
+      ctx.lineTo(px + sz - 10, py + sz - 10);
+      ctx.moveTo(px + sz - 10, py + 10);
+      ctx.lineTo(px + 10, py + sz - 10);
+      ctx.stroke();
     }
   }
 
@@ -375,6 +413,7 @@
   function loop(nowMs) {
     const now = nowMs / 1000;
     drawGrid();
+    drawWalls(state.walls);
     drawLaser(now);
     drawEmitter(emitter, now);
     drawTargets(now);
