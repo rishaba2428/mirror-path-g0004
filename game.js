@@ -32,8 +32,8 @@
     laserPoints: [],
     laserEndReason: "border",
     targets: [
-      { x: 4, y: 6, order: 1, active: false },
-      { x: 3, y: 4, order: 2, active: false }
+      { x: 4, y: 6, order: 1, active: false, outOfOrder: false },
+      { x: 3, y: 4, order: 2, active: false, outOfOrder: false }
     ],
     mirrors: [
       { id: 0, x: 9, y: 6, rot: 2, visualAngle: Math.PI },
@@ -49,7 +49,10 @@
   }
 
   function updateLaser() {
-    for (const t of state.targets) t.active = false;
+    for (const t of state.targets) {
+      t.active = false;
+      t.outOfOrder = false;
+    }
 
     let cx = emitter.x;
     let cy = emitter.y;
@@ -79,9 +82,13 @@
       }
 
       const target = state.targets.find((t) => t.x === nx && t.y === ny);
-      if (target && target.order === nextExpected) {
-        target.active = true;
-        nextExpected++;
+      if (target) {
+        if (target.order === nextExpected) {
+          target.active = true;
+          nextExpected++;
+        } else if (!target.active) {
+          target.outOfOrder = true;
+        }
       }
 
       const mirror = state.mirrors.find((m) => m.x === nx && m.y === ny);
@@ -221,18 +228,30 @@
     ctx.restore();
   }
 
-  function drawTargets() {
+  function drawTargets(now) {
     for (const t of state.targets) {
       const cx = (t.x + 0.5) * TILE;
       const cy = (t.y + 0.5) * TILE;
 
-      const ringColor = t.active ? "#00ff9d" : "#516e9e";
-      const fillColor = t.active ? "rgba(0, 255, 157, 0.22)" : "rgba(25, 42, 72, 0.65)";
+      let ringColor = "#516e9e";
+      let fillColor = "rgba(25, 42, 72, 0.65)";
+      let glow = "transparent";
+
+      if (t.active) {
+        ringColor = "#00ff9d";
+        fillColor = "rgba(0, 255, 157, 0.22)";
+        glow = "#00ff9d";
+      } else if (t.outOfOrder) {
+        ringColor = "#ffb800";
+        fillColor = "rgba(255, 184, 0, 0.2)";
+        glow = "#ffb800";
+      }
 
       ctx.save();
       ctx.translate(cx, cy);
-      if (t.active) {
-        ctx.shadowColor = "#00ff9d";
+
+      if (t.active || t.outOfOrder) {
+        ctx.shadowColor = glow;
         ctx.shadowBlur = 18;
       }
 
@@ -244,12 +263,31 @@
       ctx.fill();
       ctx.stroke();
 
+      if (t.active) {
+        ctx.save();
+        ctx.rotate(now * 1.8);
+        ctx.setLineDash([6, 6]);
+        ctx.strokeStyle = "#b8ffe3";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 29, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.shadowBlur = 0;
-      ctx.fillStyle = t.active ? "#ffffff" : "#b8ccf0";
+      ctx.fillStyle = t.active ? "#ffffff" : t.outOfOrder ? "#ffd56b" : "#b8ccf0";
       ctx.font = "800 18px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(String(t.order), 0, 1);
+
+      if (t.outOfOrder) {
+        ctx.fillStyle = "#ffb800";
+        ctx.font = "700 10px Segoe UI, sans-serif";
+        ctx.fillText("HIT EARLIER FIRST", 0, -31);
+      }
+
       ctx.restore();
     }
   }
@@ -339,7 +377,7 @@
     drawGrid();
     drawLaser(now);
     drawEmitter(emitter, now);
-    drawTargets();
+    drawTargets(now);
     drawMirrors();
     requestAnimationFrame(loop);
   }
