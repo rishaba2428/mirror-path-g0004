@@ -132,6 +132,45 @@
     }
   }
 
+  // Intersect axis-aligned segment (x0,y0)->(x1,y1) in grid coords against shifter box
+  function intersectSegmentShifter(x0, y0, x1, y1, s) {
+    const half = 0.38;
+    const scx = s.cx + 0.5;
+    const scy = s.cy + 0.5;
+    const minX = scx - half;
+    const maxX = scx + half;
+    const minY = scy - half;
+    const maxY = scy + half;
+
+    if (Math.abs(y1 - y0) < 1e-6) {
+      if (y0 < minY || y0 > maxY) return null;
+      const dx = x1 - x0;
+      if (Math.abs(dx) < 1e-6) return null;
+      const t1 = (minX - x0) / dx;
+      const t2 = (maxX - x0) / dx;
+      const tEnter = Math.min(t1, t2);
+      const tExit = Math.max(t1, t2);
+      if (tExit >= 0 && tEnter <= 1) {
+        const tHit = Math.max(0, tEnter);
+        return { t: tHit, x: x0 + dx * tHit, y: y0 };
+      }
+      return null;
+    }
+
+    if (x0 < minX || x0 > maxX) return null;
+    const dy = y1 - y0;
+    if (Math.abs(dy) < 1e-6) return null;
+    const t1 = (minY - y0) / dy;
+    const t2 = (maxY - y0) / dy;
+    const tEnter = Math.min(t1, t2);
+    const tExit = Math.max(t1, t2);
+    if (tExit >= 0 && tEnter <= 1) {
+      const tHit = Math.max(0, tEnter);
+      return { t: tHit, x: x0, y: y0 + dy * tHit };
+    }
+    return null;
+  }
+
   function updateLaser() {
     const def = LEVELS[state.currentLevelIdx];
     for (const t of state.targets) {
@@ -156,6 +195,19 @@
       const d = DIRS[dir];
       const nx = cx + d.dx;
       const ny = cy + d.dy;
+
+      let earliestShifter = null;
+      for (const s of state.shifters) {
+        const hit = intersectSegmentShifter(cx + 0.5, cy + 0.5, nx + 0.5, ny + 0.5, s);
+        if (hit && (!earliestShifter || hit.t < earliestShifter.t)) {
+          earliestShifter = hit;
+        }
+      }
+      if (earliestShifter) {
+        points.push({ x: earliestShifter.x * TILE, y: earliestShifter.y * TILE });
+        endReason = "shifter";
+        break;
+      }
 
       if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
         points.push({
@@ -566,6 +618,8 @@
     if (state.status === "playing") {
       state.elapsed += dt;
       updateShifters(state.elapsed);
+      updateLaser();
+      syncHud();
       const allActive = state.targets.length > 0 && state.targets.every((t) => t.active);
       if (allActive) {
         state.winHoldTime += dt;
