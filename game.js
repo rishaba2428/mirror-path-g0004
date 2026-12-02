@@ -39,6 +39,33 @@
         { x: 5, y: 3 }, { x: 6, y: 3 }, { x: 6, y: 4 }
       ],
       shifters: []
+    },
+    {
+      id: 2,
+      name: "Level 2: Shifting Corridor",
+      hint: "Watch the sliding security gates • Route the beam through targets 1 → 2 → 3 before time runs out!",
+      timeLimit: 45,
+      emitter: { x: 0, y: 1, dir: 0 },
+      targets: [
+        { x: 2, y: 1, order: 1 },
+        { x: 6, y: 5, order: 2 },
+        { x: 6, y: 2, order: 3 }
+      ],
+      mirrors: [
+        { x: 4, y: 1, rot: 1 },
+        { x: 4, y: 5, rot: 2 },
+        { x: 10, y: 5, rot: 3 },
+        { x: 10, y: 2, rot: 0 }
+      ],
+      walls: [
+        { x: 5, y: 1 }, { x: 6, y: 1 }, { x: 5, y: 2 },
+        { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 3, y: 3 },
+        { x: 8, y: 4 }, { x: 8, y: 6 }, { x: 9, y: 3 }
+      ],
+      shifters: [
+        { ax: 7, ay: 6, bx: 7, by: 5, speed: 1.5, phase: 0 },
+        { ax: 7, ay: 1, bx: 7, by: 2, speed: 1.5, phase: 0 }
+      ]
     }
   ];
 
@@ -276,22 +303,37 @@
     if (state.status !== "playing") return;
     state.status = "won";
     const def = LEVELS[state.currentLevelIdx];
+    const isFinal = state.currentLevelIdx === LEVELS.length - 1;
 
     modalBox.className = "modal win";
-    modalBadge.textContent = `LEVEL ${def.id} CLEAR`;
-    modalTitle.textContent = "Sequence Synchronized!";
+    modalBadge.textContent = isFinal ? "ALL STAGES COMPLETE" : `LEVEL ${def.id} CLEAR`;
+    modalTitle.textContent = isFinal ? "Mirror Path Mastered!" : "Sequence Synchronized!";
     modalDesc.textContent = `All ${state.targets.length} prism targets locked in exact order.`;
     modalMetrics.innerHTML = `
       <div class="metric-chip"><span>MOVES</span><strong>${state.moves}</strong></div>
-      <div class="metric-chip"><span>TIME</span><strong>${formatTime(state.elapsed)}</strong></div>
+      <div class="metric-chip"><span>${def.timeLimit > 0 ? "TIME LEFT" : "TIME"}</span><strong>${formatTime(def.timeLimit > 0 ? state.timeLeft : state.elapsed)}</strong></div>
     `;
 
     modalActions.innerHTML = "";
     const replayBtn = document.createElement("button");
-    replayBtn.className = "btn btn-primary";
+    replayBtn.className = "btn btn-secondary";
     replayBtn.textContent = "Replay Level";
     replayBtn.addEventListener("click", () => loadLevel(state.currentLevelIdx));
     modalActions.appendChild(replayBtn);
+
+    if (!isFinal) {
+      const nextBtn = document.createElement("button");
+      nextBtn.className = "btn btn-primary";
+      nextBtn.textContent = `Next: Level ${def.id + 1} →`;
+      nextBtn.addEventListener("click", () => loadLevel(state.currentLevelIdx + 1));
+      modalActions.appendChild(nextBtn);
+    } else {
+      const restartAllBtn = document.createElement("button");
+      restartAllBtn.className = "btn btn-primary";
+      restartAllBtn.textContent = "Play Again from L1";
+      restartAllBtn.addEventListener("click", () => loadLevel(0));
+      modalActions.appendChild(restartAllBtn);
+    }
 
     overlay.classList.remove("hidden");
   }
