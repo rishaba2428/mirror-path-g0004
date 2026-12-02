@@ -38,6 +38,7 @@
       walls: [
         { x: 5, y: 3 }, { x: 6, y: 3 }, { x: 6, y: 4 }
       ],
+      hazards: [],
       shifters: []
     },
     {
@@ -62,6 +63,7 @@
         { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 3, y: 3 },
         { x: 8, y: 4 }, { x: 8, y: 6 }, { x: 9, y: 3 }
       ],
+      hazards: [],
       shifters: [
         { ax: 7, ay: 6, bx: 7, by: 5, speed: 1.5, phase: 0 },
         { ax: 7, ay: 1, bx: 7, by: 2, speed: 1.5, phase: 0 }
@@ -94,6 +96,8 @@
     elapsed: 0,
     timeLeft: 0,
     winHoldTime: 0,
+    hazardCooldown: 0,
+    hazardFlash: 0,
     hoveredMirror: null,
     laserPoints: [],
     laserEndReason: "border",
@@ -133,6 +137,8 @@
     state.elapsed = 0;
     state.timeLeft = def.timeLimit;
     state.winHoldTime = 0;
+    state.hazardCooldown = 0;
+    state.hazardFlash = 0;
 
     state.mirrors = def.mirrors.map((m, i) => ({
       id: i,
@@ -263,6 +269,12 @@
           y: (ny + 0.5 - d.dy * 0.42) * TILE
         });
         endReason = "wall";
+        break;
+      }
+
+      if ((def.hazards || []).some((h) => h.x === nx && h.y === ny)) {
+        points.push({ x: (nx + 0.5) * TILE, y: (ny + 0.5) * TILE });
+        endReason = "hazard";
         break;
       }
 
@@ -497,6 +509,45 @@
     }
   }
 
+  function drawHazards(hazards, now) {
+    for (const h of hazards) {
+      const cx = (h.x + 0.5) * TILE;
+      const cy = (h.y + 0.5) * TILE;
+      const pulse = 1 + 0.08 * Math.sin(now * 8);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(pulse, pulse);
+
+      ctx.shadowColor = "#ff3d68";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = "rgba(255, 61, 104, 0.18)";
+      ctx.strokeStyle = "#ff3d68";
+      ctx.lineWidth = 2.5;
+
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const angle = (i * Math.PI) / 4 + now * 0.9;
+        const r = i % 2 === 0 ? 24 : 13;
+        const x = Math.cos(angle) * r;
+        const y = Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffdce4";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("⚡", 0, 1);
+      ctx.restore();
+    }
+  }
+
   function drawLaser(now) {
     const pts = state.laserPoints;
     if (pts.length < 2) return;
@@ -534,11 +585,24 @@
     ctx.setLineDash([]);
 
     const end = pts[pts.length - 1];
-    ctx.fillStyle = midColor;
+    ctx.fillStyle = state.laserEndReason === "hazard" ? "#ff3d68" : midColor;
     ctx.beginPath();
     ctx.arc(end.x, end.y, 5 + Math.sin(now * 20) * 1.5, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.restore();
+  }
+
+  function drawHazardFlash() {
+    if (state.hazardFlash <= 0) return;
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 61, 104, ${state.hazardFlash * 0.26})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = `rgba(255, 110, 140, ${Math.min(1, state.hazardFlash * 1.5)})`;
+    ctx.font = "800 22px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("⚡ OVERLOAD HIT! -3s PENALTY", canvas.width / 2, 42);
     ctx.restore();
   }
 
@@ -705,8 +769,21 @@
         }
       }
 
+      if (state.hazardCooldown > 0) state.hazardCooldown -= dt;
+      if (state.hazardFlash > 0) state.hazardFlash = Math.max(0, state.hazardFlash - dt * 1.8);
+
       updateShifters(state.elapsed);
       updateLaser();
+
+      if (state.laserEndReason === "hazard" && state.hazardCooldown <= 0) {
+        state.hazardCooldown = 1.6;
+        state.hazardFlash = 1.0;
+        if (def.timeLimit > 0) {
+          state.timeLeft = Math.max(0, state.timeLeft - 3);
+          if (state.timeLeft <= 0) triggerLose();
+        }
+      }
+
       syncHud();
       const allActive = state.targets.length > 0 && state.targets.every((t) => t.active);
       if (allActive) {
@@ -723,10 +800,12 @@
     drawGrid();
     drawWalls(def.walls);
     drawShifters();
+    drawHazards(def.hazards || [], now);
     drawLaser(now);
     drawEmitter(def.emitter, now);
     drawTargets(now);
     drawMirrors();
+    drawHazardFlash();
 
     requestAnimationFrame(loop);
   }
