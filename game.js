@@ -137,6 +137,63 @@
     }
   ];
 
+  // =========================================================================
+  // SOUND SYNTHESIZER (Zero external files, Web Audio API)
+  // =========================================================================
+  const Sound = (() => {
+    let ctx = null;
+    let muted = false;
+
+    function ensureCtx() {
+      if (muted) return null;
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) ctx = new AudioCtx();
+      }
+      if (ctx && ctx.state === "suspended") ctx.resume();
+      return ctx;
+    }
+
+    function playTone(freq, duration, type = "sine", vol = 0.08, slideTo = null) {
+      const c = ensureCtx();
+      if (!c) return;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, c.currentTime);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime + duration);
+      }
+      gain.gain.setValueAtTime(vol, c.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start();
+      osc.stop(c.currentTime + duration);
+    }
+
+    return {
+      isMuted: () => muted,
+      toggleMute: () => {
+        muted = !muted;
+        return muted;
+      },
+      rotate: () => playTone(460, 0.07, "triangle", 0.07, 640),
+      targetHit: (order) => playTone(520 + order * 110, 0.14, "sine", 0.09, 680 + order * 110),
+      hazard: () => playTone(160, 0.22, "sawtooth", 0.09, 85),
+      win: () => {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          setTimeout(() => playTone(f, 0.22, "triangle", 0.09), i * 85);
+        });
+      },
+      lose: () => {
+        [320, 250, 190].forEach((f, i) => {
+          setTimeout(() => playTone(f, 0.22, "sawtooth", 0.07), i * 120);
+        });
+      }
+    };
+  })();
+
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
   const hudTargets = document.getElementById("hudTargets");
@@ -148,6 +205,7 @@
   const levelHint = document.getElementById("levelHint");
   const levelPills = document.getElementById("levelPills");
   const btnRestart = document.getElementById("btnRestart");
+  const btnMute = document.getElementById("btnMute");
 
   const overlay = document.getElementById("overlay");
   const modalBox = document.getElementById("modalBox");
@@ -168,6 +226,7 @@
     winHoldTime: 0,
     hazardCooldown: 0,
     hazardFlash: 0,
+    prevActiveCount: 0,
     hoveredMirror: null,
     laserPoints: [],
     laserEndReason: "border",
@@ -224,6 +283,7 @@
     state.winHoldTime = 0;
     state.hazardCooldown = 0;
     state.hazardFlash = 0;
+    state.prevActiveCount = 0;
 
     state.mirrors = def.mirrors.map((m, i) => ({
       id: i,
@@ -395,6 +455,12 @@
 
     state.laserPoints = points;
     state.laserEndReason = endReason;
+
+    const activeCount = state.targets.filter((t) => t.active).length;
+    if (activeCount > state.prevActiveCount && state.status === "playing") {
+      Sound.targetHit(activeCount);
+    }
+    state.prevActiveCount = activeCount;
   }
 
   function triggerWin() {
@@ -417,6 +483,7 @@
 
     syncHud();
     buildLevelPills();
+    Sound.win();
 
     modalBox.className = "modal win";
     modalBadge.textContent = isFinal ? "ALL 4 LEVELS COMPLETE" : `LEVEL ${def.id} CLEAR`;
@@ -462,6 +529,7 @@
     if (state.status !== "playing") return;
     state.status = "lost";
     syncHud();
+    Sound.lose();
 
     modalBox.className = "modal lose";
     modalBadge.textContent = "TIME EXPIRED";
@@ -513,6 +581,7 @@
     mirror.rot = (mirror.rot + delta + 4) % 4;
     mirror.visualAngle = mirror.rot * (Math.PI / 2);
     state.moves++;
+    Sound.rotate();
     updateLaser();
     syncHud();
   }
@@ -523,6 +592,10 @@
     handleMirrorClick(e, -1);
   });
   btnRestart.addEventListener("click", () => loadLevel(state.currentLevelIdx));
+  btnMute.addEventListener("click", () => {
+    const muted = Sound.toggleMute();
+    btnMute.textContent = muted ? "🔇" : "🔊";
+  });
 
   function drawGrid() {
     ctx.fillStyle = "#080e1a";
@@ -886,6 +959,7 @@
       if (state.laserEndReason === "hazard" && state.hazardCooldown <= 0) {
         state.hazardCooldown = 1.6;
         state.hazardFlash = 1.0;
+        Sound.hazard();
         if (def.timeLimit > 0) {
           state.timeLeft = Math.max(0, state.timeLeft - 3);
           if (state.timeLeft <= 0) triggerLose();

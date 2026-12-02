@@ -203,6 +203,13 @@ html, body {
   border-color: var(--cyan);
 }
 
+.btn-icon {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  padding: 7px 10px;
+}
+
 /* Stage */
 .stage-wrap {
   flex: 1;
